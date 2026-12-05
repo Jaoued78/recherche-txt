@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>Recherche dans les fichiers</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@400;500;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #08080a;
+      --panel: #0f0f12;
+      --panel-2: #141418;
+      --line: #1f1f26;
+      --line-soft: #17171c;
+      --text: #f1f1f3;
+      --muted: #8b8b96;
+      --dim: #5d5d68;
+      --red: #e5484d;
+      --red-dim: rgba(229, 72, 77, .14);
+      --red-line: rgba(229, 72, 77, .35);
+      --green: #3ecf8e;
+      --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+      --sans: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: dark; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Fond : grille + lueur rouge */
+    body::before {
+      content: "";
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(60% 50% at 8% 0%, rgba(229,72,77,.16), transparent 70%),
+        radial-gradient(40% 40% at 100% 100%, rgba(229,72,77,.08), transparent 70%),
+        linear-gradient(var(--line-soft) 1px, transparent 1px) 0 0 / 48px 48px,
+        linear-gradient(90deg, var(--line-soft) 1px, transparent 1px) 0 0 / 48px 48px;
+      mask-image: linear-gradient(to bottom, #000 40%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .topline {
+      position: fixed; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--red) 50%, transparent);
+      opacity: .6; z-index: 2;
+    }
+
+    .wrap {
+      position: relative; z-index: 1;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+      gap: 3.5rem;
+      align-items: center;
+      min-height: 78vh;
+      padding: 4rem 0 2rem;
+    }
+
+    .status {
+      display: inline-flex; align-items: center; gap: .55rem;
+      font-family: var(--mono);
+      font-size: .72rem;
+      letter-spacing: .08em;
+      color: var(--red);
+      border: 1px solid var(--red-line);
+      background: var(--red-dim);
+      border-radius: 999px;
+      padding: .4rem .85rem;
+      margin-bottom: 1.6rem;
+    }
+    .status i {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(62,207,142,.6);
+      animation: pulse 2.4s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(62,207,142,.55); }
+      70%, 100% { box-shadow: 0 0 0 8px rgba(62,207,142,0); }
+    }
+
+    h1 {
+      font-weight: 800;
+      font-size: clamp(2.8rem, 6.4vw, 5rem);
+      line-height: .98;
+      letter-spacing: -.035em;
+      margin-bottom: 1.4rem;
+    }
+    h1 .accent { color: var(--red); }
+
+    .lead {
+      color: var(--muted);
+      font-size: 1.08rem;
+      line-height: 1.6;
+      max-width: 34rem;
+      margin-bottom: 2rem;
+    }
+    .lead code {
+      font-family: var(--mono);
+      font-size: .85em;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: .08em .4em;
+    }
+
+    /* ── Barre de recherche ── */
+    .search {
+      display: flex; align-items: stretch; gap: .5rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: .45rem;
+      max-width: 36rem;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .search:focus-within {
+      border-color: var(--red-line);
+      box-shadow: 0 0 0 4px var(--red-dim);
+    }
+
+    .type-select { position: relative; flex: none; }
+    .type-select select {
+      appearance: none; -webkit-appearance: none;
+      height: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: .78rem;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      padding: 0 2rem 0 .9rem;
+      cursor: pointer;
+    }
+    .type-select::after {
+      content: "";
+      position: absolute; right: .8rem; top: 50%;
+      width: 6px; height: 6px;
+      border-right: 1.5px solid var(--muted);
+      border-bottom: 1.5px solid var(--muted);
+      transform: translateY(-70%) rotate(45deg);
+      pointer-events: none;
+    }
+
+    #searchInput {
+      flex: 1; min-width: 0;
+      background: none; border: none; outline: none;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: .95rem;
+      padding: 0 .5rem;
+    }
+    #searchInput::placeholder { color: var(--dim); }
+
+    #searchBtn {
+      flex: none;
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: var(--red);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: .95rem;
+      padding: .8rem 1.3rem;
+      cursor: pointer;
+      transition: filter .15s, transform .1s;
+    }
+    #searchBtn:hover { filter: brightness(1.1); }
+    #searchBtn:active { transform: translateY(1px); }
+    #searchBtn:disabled { opacity: .5; cursor: default; }
+    #searchBtn:focus-visible, .type-select select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+    .hint { margin-top: .9rem; color: var(--dim); font-size: .82rem; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.2rem; }
+    .chip {
+      font-family: var(--mono);
+      font-size: .74rem;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: .3rem .7rem;
+      cursor: pointer;
+      transition: color .15s, border-color .15s;
+    }
+    .chip:hover { color: var(--red); border-color: var(--red-line); }
+
+    /* ── Carte d'exemple ── */
+    .demo {
+      background: linear-gradient(180deg, var(--panel-2), var(--panel));
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 30px 80px -30px rgba(0,0,0,.8);
+    }
+    .demo-bar {
+      display: flex; align-items: center; gap: .45rem;
+      padding: .85rem 1.1rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .demo-bar span { width: 10px; height: 10px; border-radius: 50%; background: #2a2a31; }
+    .demo-bar span:first-child { background: var(--red); }
+    .demo-bar b {
+      flex: 1; text-align: center;
+      font-family: var(--mono); font-weight: 400;
+      font-size: .68rem; letter-spacing: .14em;
+      color: var(--dim); text-transform: uppercase;
+      margin-right: 2rem;
+    }
+    .demo-body { padding: .4rem 1.3rem 1.2rem; }
+    .demo-row {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+      padding: .85rem 0;
+      border-bottom: 1px solid var(--line-soft);
+      font-size: .9rem;
+    }
+    .demo-row dt { color: var(--muted); flex: none; }
+    .demo-row dd {
+      font-family: var(--mono);
+      font-size: .82rem;
+      text-align: right;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .demo mark, .line-text mark {
+      background: var(--red-dim);
+      color: var(--red);
+      border-radius: 4px;
+      padding: 0 .2em;
+      font-weight: 600;
+    }
+    .tag {
+      font-family: var(--mono);
+      font-size: .66rem; letter-spacing: .08em;
+      color: var(--red);
+      border: 1px solid var(--red-line);
+      background: var(--red-dim);
+      border-radius: 999px;
+      padding: .15rem .6rem;
+    }
+    .demo-tags { display: flex; gap: .4rem; flex-wrap: wrap; padding-top: .9rem; }
+    .demo-tags span {
+      font-size: .72rem; color: var(--muted);
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 8px; padding: .3rem .65rem;
+    }
+
+    /* ── Résultats ── */
+    main { padding-bottom: 5rem; scroll-margin-top: 1rem; }
+
+    #statsBar {
+      display: none;
+      align-items: center; flex-wrap: wrap; gap: 1.2rem;
+      padding: 1rem 1.2rem;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 3px solid var(--red);
+      border-radius: 12px;
+      margin-bottom: 1.2rem;
+      font-size: .92rem;
+      color: var(--muted);
+    }
+    #statsBar strong { font-family: var(--mono); font-weight: 600; color: var(--text); font-size: 1.05rem; }
+    #statsBar em { font-style: normal; color: var(--red); font-family: var(--mono); }
+
+    #loader { display: none; text-align: center; padding: 3rem; color: var(--muted); }
+    .spinner {
+      width: 26px; height: 26px; margin: 0 auto 1rem;
+      border: 2px solid var(--line);
+      border-top-color: var(--red);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #message {
+      display: none; text-align: center;
+      padding: 2.5rem 1rem; color: var(--muted);
+      border: 1px dashed var(--line); border-radius: 14px;
+    }
+    #message .msg-icon { font-size: 1.8rem; margin-bottom: .5rem; }
+    #message pre {
+      margin-top: 1rem; text-align: left; overflow-x: auto;
+      font-family: var(--mono); font-size: .72rem; color: var(--dim);
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 8px; padding: .8rem;
+    }
+
+    .result-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      margin-bottom: .9rem;
+      overflow: hidden;
+      transition: border-color .2s;
+    }
+    .result-card:hover { border-color: #2c2c35; }
+
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: .95rem 1.1rem;
+      cursor: pointer; user-select: none;
+      width: 100%; background: none; border: none; color: inherit; text-align: left;
+      font-family: inherit; font-size: 1rem;
+    }
+    .card-header:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+    .file-info { display: flex; align-items: center; gap: .7rem; min-width: 0; }
+    .file-icon {
+      font-family: var(--mono); font-size: .66rem; font-weight: 600;
+      letter-spacing: .08em;
+      padding: .25rem .5rem; border-radius: 6px;
+      color: var(--red); background: var(--red-dim); border: 1px solid var(--red-line);
+    }
+    .file-icon.sql { color: #6ea8fe; background: rgba(110,168,254,.12); border-color: rgba(110,168,254,.35); }
+    .file-name { font-weight: 500; overflow-wrap: anywhere; }
+    .head-right { display: flex; align-items: center; gap: .8rem; flex: none; }
+    .match-badge {
+      font-family: var(--mono); font-size: .72rem;
+      color: var(--muted);
+      border: 1px solid var(--line); border-radius: 999px;
+      padding: .2rem .65rem;
+    }
+    .toggle-icon { color: var(--dim); font-size: .75rem; transition: transform .2s; }
+    .collapsed .toggle-icon { transform: rotate(-90deg); }
+    .collapsed .card-body { display: none; }
+
+    .card-body { border-top: 1px solid var(--line); padding: .5rem 0; }
+    .line-row {
+      display: grid; grid-template-columns: 3rem 1fr; gap: .6rem;
+      padding: .4rem 1.1rem; align-items: baseline;
+    }
+    .line-row:hover { background: rgba(255,255,255,.02); }
+    .line-num { font-family: var(--mono); font-size: .72rem; color: var(--dim); text-align: right; }
+    .line-text {
+      font-family: var(--mono); font-size: .84rem; line-height: 1.6;
+      color: #cfcfd6; word-break: break-word; white-space: pre-wrap;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; gap: 2.5rem; min-height: 0; padding-top: 3rem; }
+    }
+    @media (max-width: 520px) {
+      .search { flex-wrap: wrap; }
+      #searchInput { flex-basis: 100%; order: -1; padding: .7rem .6rem; }
+      .type-select { flex: 1; }
+      .type-select select { width: 100%; padding-top: .7rem; padding-bottom: .7rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .status i, .spinner { animation: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="topline"></div>
+
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <p class="status"><i></i><span>EN LIGNE · TXT + SQL</span></p>
+      <h1>Recherche dans vos fichiers <span class="accent">en un clic.</span></h1>
+      <p class="lead">
+        Tous vos fichiers <code>.txt</code> et <code>.sql</code> du dossier <code>/data</code>
+        réunis dans une seule recherche, avec les lignes exactes et le mot-clé surligné.
+      </p>
+
+      <div class="search" role="search">
+        <div class="type-select">
+          <select id="typeFilter" aria-label="Type de fichier">
+            <option value="all">Tous</option>
+            <option value="txt">TXT</option>
+            <option value="sql">SQL</option>
+          </select>
+        </div>
+        <input type="text" id="searchInput" placeholder="couscous, SELECT, tajine…" autocomplete="off" spellcheck="false" aria-label="Mot-clé" />
+        <button id="searchBtn" type="button">Rechercher <span aria-hidden="true">→</span></button>
+      </div>
+      <p class="hint">La recherche ignore les majuscules et lit aussi les sous-dossiers.</p>
+
+      <div class="chips">
+        <span class="chip" data-q="couscous">couscous</span>
+        <span class="chip" data-q="tajine">tajine</span>
+        <span class="chip" data-q="Marrakech">Marrakech</span>
+        <span class="chip" data-q="Sahara">Sahara</span>
+        <span class="chip" data-q="SELECT">SELECT</span>
+      </div>
+    </div>
+
+    <aside class="demo" aria-label="Exemple de résultat">
+      <div class="demo-bar"><span></span><span></span><span></span><b>Exemple de résultat</b></div>
+      <dl class="demo-body">
+        <div class="demo-row"><dt>Statut</dt><dd><span class="tag">DÉMO</span></dd></div>
+        <div class="demo-row"><dt>Mot-clé</dt><dd><mark>couscous</mark></dd></div>
+        <div class="demo-row"><dt>Fichier</dt><dd>recettes.txt</dd></div>
+        <div class="demo-row"><dt>Ligne</dt><dd>3</dd></div>
+        <div class="demo-row"><dt>Extrait</dt><dd>Le <mark>couscous</mark> est un plat…</dd></div>
+        <div class="demo-row"><dt>Correspondances</dt><dd>2 occurrences</dd></div>
+        <div class="demo-tags"><span>TXT</span><span>SQL</span><span>Sous-dossiers</span><span>Surlignage</span></div>
+      </dl>
+    </aside>
+  </section>
+
+  <main id="results-area">
+    <div id="statsBar">
+      <span><strong id="statMatches">0</strong> occurrence(s)</span>
+      <span><strong id="statFiles">0</strong> fichier(s)</span>
+      <span>pour <em id="statKeyword"></em></span>
+    </div>
+
+    <div id="loader"><div class="spinner"></div><p>Recherche en cours…</p></div>
+
+    <div id="message">
+      <div class="msg-icon" id="msgIcon">🔍</div>
+      <p id="msgText"></p>
+      <pre id="msgDebug" hidden></pre>
+    </div>
+
+    <div id="results"></div>
+  </main>
+</div>
+
+<script>
+  const input     = document.getElementById('searchInput');
+  const btn       = document.getElementById('searchBtn');
+  const typeSel   = document.getElementById('typeFilter');
+  const loader    = document.getElementById('loader');
+  const message   = document.getElementById('message');
+  const resultsEl = document.getElementById('results');
+  const statsBar  = document.getElementById('statsBar');
+  const area      = document.getElementById('results-area');
+
+  btn.addEventListener('click', () => search(input.value));
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') search(input.value); });
+  document.querySelectorAll('.chip').forEach(c =>
+    c.addEventListener('click', () => search(c.dataset.q))
+  );
+
+  async function search(term) {
+    term = (term || '').trim();
+    if (!term) { input.focus(); return; }
+    input.value = term;
+
+    loader.style.display = 'block';
+    message.style.display = 'none';
+    resultsEl.innerHTML = '';
+    statsBar.style.display = 'none';
+    btn.disabled = true;
+    area.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    try {
+      const res  = await fetch(`/api/search?q=${encodeURIComponent(term)}`, { cache: 'no-store' });
+      const data = await res.json();
+
+      loader.style.display = 'none';
+      btn.disabled = false;
+
+      if (data.error) {
+        showMessage('⚠️', data.error, data.tried ? JSON.stringify(data, null, 2) : '');
+        return;
+      }
+
+      const filter = typeSel.value;
+      const results = data.results.filter(r => filter === 'all' || (r.type || 'txt') === filter);
+      const totalMatches = results.reduce((s, r) => s + r.matchCount, 0);
+
+      if (results.length === 0) {
+        showMessage('😶', `Aucun résultat pour « ${term} »${filter !== 'all' ? ' dans les fichiers ' + filter.toUpperCase() : ''} (${data.totalFiles} fichier(s) analysés).`);
+        return;
+      }
+
+      document.getElementById('statMatches').textContent = totalMatches;
+      document.getElementById('statFiles').textContent   = results.length;
+      document.getElementById('statKeyword').textContent = `« ${data.keyword} »`;
+      statsBar.style.display = 'flex';
+
+      results.forEach(file => resultsEl.appendChild(buildCard(file)));
+    } catch {
+      loader.style.display = 'none';
+      btn.disabled = false;
+      showMessage('💥', "Impossible de joindre l'API. Vérifiez que le site est bien déployé.");
+    }
+  }
+
+  function buildCard(file) {
+    const type = (file.type || 'txt').toLowerCase();
+    const card = document.createElement('div');
+    card.className = 'result-card';
+
+    const header = document.createElement('button');
+    header.type = 'button';
+    header.className = 'card-header';
+    header.innerHTML = `
+      <span class="file-info">
+        <span class="file-icon ${type === 'sql' ? 'sql' : ''}">${escapeHtml(type.toUpperCase())}</span>
+        <span class="file-name">${escapeHtml(file.file)}</span>
+      </span>
+      <span class="head-right">
+        <span class="match-badge">${file.matchCount} résultat${file.matchCount > 1 ? 's' : ''}</span>
+        <span class="toggle-icon">▾</span>
+      </span>`;
+
+    const body = document.createElement('div');
+    body.className = 'card-body';
+    file.lines.forEach(line => {
+      const row = document.createElement('div');
+      row.className = 'line-row';
+      // line.text est déjà échappé côté serveur (seul <mark> est autorisé)
+      row.innerHTML = `<span class="line-num">${line.lineNumber}</span><span class="line-text">${line.text}</span>`;
+      body.appendChild(row);
+    });
+
+    header.addEventListener('click', () => card.classList.toggle('collapsed'));
+    card.append(header, body);
+    return card;
+  }
+
+  function showMessage(icon, text, debug) {
+    document.getElementById('msgIcon').textContent = icon;
+    document.getElementById('msgText').textContent = text;
+    const pre = document.getElementById('msgDebug');
+    pre.hidden = !debug;
+    pre.textContent = debug || '';
+    message.style.display = 'block';
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
