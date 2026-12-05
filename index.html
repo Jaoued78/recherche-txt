@@ -305,9 +305,9 @@
 <body>
 
 <header>
-  <p class="logo">RECHERCHE · TXT · FILES</p>
+  <p class="logo">RECHERCHE · TXT · SQL</p>
   <h1>Trouvez un mot dans <strong>vos fichiers</strong></h1>
-  <p class="subtitle">Recherche instantanée dans tous les fichiers .txt du dossier <code style="color:var(--accent);font-size:.8em">/data</code></p>
+  <p class="subtitle">Recherche instantanée dans tous les fichiers .txt et .sql du dossier <code style="color:var(--accent);font-size:.8em">/data</code></p>
 </header>
 
 <div class="search-wrapper">
@@ -329,6 +329,7 @@
     <span class="chip" onclick="search('musique')">musique</span>
     <span class="chip" onclick="search('Sahara')">Sahara</span>
     <span class="chip" onclick="search('tajine')">tajine</span>
+    <span class="chip" onclick="search('SELECT')">SELECT</span>
   </div>
 </div>
 
@@ -411,7 +412,7 @@
         header.className = 'card-header';
         header.innerHTML = `
           <div class="file-info">
-            <span class="file-icon">TXT</span>
+            <span class="file-icon">${escapeHtml((file.type || 'txt').toUpperCase())}</span>
             <span class="file-name">${escapeHtml(file.file)}</span>
           </div>
           <div style="display:flex;align-items:center;gap:.6rem">

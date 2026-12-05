@@ -1,52 +1,86 @@
 import fs from 'fs';
 import path from 'path';
 
+const EXTENSIONS = new Set(['.txt', '.sql']);
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// Lit un fichier en gérant BOM UTF-8 et UTF-16
+function readText(filePath) {
+  const buf = fs.readFileSync(filePath);
+  if (buf[0] === 0xff && buf[1] === 0xfe) return buf.toString('utf16le').slice(1);
+  if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return buf.toString('utf-8').slice(1);
+  return buf.toString('utf-8');
+}
+
+// Liste récursivement les .txt et .sql (insensible à la casse)
+function listFiles(dir, base = '') {
+  let out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = path.join(base, entry.name);
+    if (entry.isDirectory()) {
+      out = out.concat(listFiles(path.join(dir, entry.name), rel));
+    } else if (EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
 export default function handler(req, res) {
-  // CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET');
+  // Pas de cache : les nouveaux fichiers doivent apparaître tout de suite
+  res.setHeader('Cache-Control', 'no-store');
 
   const { q } = req.query;
-
   if (!q || q.trim() === '') {
     return res.status(400).json({ error: 'Paramètre de recherche manquant' });
   }
 
-  const keyword = q.trim().toLowerCase();
+  const keyword = q.trim();
+  const keywordLower = keyword.toLowerCase();
+  const regex = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
   const dataDir = path.join(process.cwd(), 'data');
   const results = [];
 
   let files;
   try {
-    files = fs.readdirSync(dataDir).filter(f => f.endsWith('.txt'));
+    files = listFiles(dataDir);
   } catch {
     return res.status(500).json({ error: 'Dossier data introuvable' });
   }
 
   for (const file of files) {
-    const filePath = path.join(dataDir, file);
-    const content = fs.readFileSync(filePath, 'utf-8');
-    const lines = content.split('\n');
-    const matchingLines = [];
+    let content;
+    try {
+      content = readText(path.join(dataDir, file));
+    } catch {
+      continue;
+    }
 
-    lines.forEach((line, index) => {
-      if (line.toLowerCase().includes(keyword)) {
-        // Trouver toutes les positions du mot dans la ligne
-        const highlighted = line.replace(
-          new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'),
-          match => `<mark>${match}</mark>`
-        );
-        matchingLines.push({
-          lineNumber: index + 1,
-          text: highlighted,
-          raw: line.trim(),
-        });
+    const matchingLines = [];
+    content.split(/\r?\n/).forEach((line, index) => {
+      if (!line.toLowerCase().includes(keywordLower)) return;
+
+      // Échappe le HTML, puis entoure chaque occurrence de <mark>
+      let html = '';
+      let last = 0;
+      for (const m of line.matchAll(regex)) {
+        html += escapeHtml(line.slice(last, m.index)) + `<mark>${escapeHtml(m[0])}</mark>`;
+        last = m.index + m[0].length;
       }
+      html += escapeHtml(line.slice(last));
+
+      matchingLines.push({ lineNumber: index + 1, text: html, raw: line.trim() });
     });
 
     if (matchingLines.length > 0) {
       results.push({
         file,
+        type: path.extname(file).slice(1).toLowerCase(),
         matchCount: matchingLines.length,
         lines: matchingLines,
       });
@@ -54,7 +88,7 @@ export default function handler(req, res) {
   }
 
   return res.status(200).json({
-    keyword: q.trim(),
+    keyword,
     totalFiles: files.length,
     totalMatches: results.reduce((sum, r) => sum + r.matchCount, 0),
     results,
