@@ -1,0 +1,9 @@
+{
+  "name": "recherche-txt",
+  "version": "1.0.0",
+  "description": "Moteur de recherche dans des fichiers .txt",
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}
