@@ -1,5 +1,24 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+// Emplacements possibles du dossier data selon la config Vercel
+function candidateDirs() {
+  const cwd = process.cwd();
+  return [
+    path.join(cwd, 'data'),
+    path.join(HERE, '..', 'data'),
+    path.join(HERE, 'data'),
+    path.join(cwd, 'projet-recherche', 'data'),
+    '/var/task/data',
+  ];
+}
+
+function safeList(dir) {
+  try { return fs.readdirSync(dir).slice(0, 30); } catch { return null; }
+}
 
 const EXTENSIONS = new Set(['.txt', '.sql']);
 
@@ -43,14 +62,30 @@ export default function handler(req, res) {
   const keyword = q.trim();
   const keywordLower = keyword.toLowerCase();
   const regex = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-  const dataDir = path.join(process.cwd(), 'data');
   const results = [];
 
-  let files;
-  try {
-    files = listFiles(dataDir);
-  } catch {
-    return res.status(500).json({ error: 'Dossier data introuvable' });
+  let dataDir = null;
+  let files = [];
+  const tried = [];
+  for (const dir of candidateDirs()) {
+    try {
+      files = listFiles(dir);
+      dataDir = dir;
+      break;
+    } catch (e) {
+      tried.push(`${dir} -> ${e.code || e.message}`);
+    }
+  }
+  if (!dataDir) {
+    return res.status(500).json({
+      error: 'Dossier data introuvable',
+      tried,
+      cwd: process.cwd(),
+      here: HERE,
+      cwdContent: safeList(process.cwd()),
+      hereContent: safeList(HERE),
+      parentContent: safeList(path.join(HERE, '..')),
+    });
   }
 
   for (const file of files) {
