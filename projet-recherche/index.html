@@ -338,6 +338,7 @@
       color: var(--red); background: var(--red-dim); border: 1px solid var(--red-line);
     }
     .file-icon.sql { color: #6ea8fe; background: rgba(110,168,254,.12); border-color: rgba(110,168,254,.35); }
+    .file-icon.jsonl { color: var(--green); background: rgba(62,207,142,.12); border-color: rgba(62,207,142,.35); }
     .file-name { font-weight: 500; overflow-wrap: anywhere; }
     .head-right { display: flex; align-items: center; gap: .8rem; flex: none; }
     .match-badge {
@@ -384,10 +385,10 @@
 <div class="wrap">
   <section class="hero">
     <div>
-      <p class="status"><i></i><span>EN LIGNE · TXT + SQL</span></p>
+      <p class="status"><i></i><span>EN LIGNE · TXT · SQL · JSONL</span></p>
       <h1>Recherche dans vos fichiers <span class="accent">en un clic.</span></h1>
       <p class="lead">
-        Tous vos fichiers <code>.txt</code> et <code>.sql</code> du dossier <code>/data</code>
+        Tous vos fichiers <code>.txt</code>, <code>.sql</code> et <code>.jsonl</code> du dossier <code>/data</code>
         réunis dans une seule recherche, avec les lignes exactes et le mot-clé surligné.
       </p>
 
@@ -397,9 +398,10 @@
             <option value="all">Tous</option>
             <option value="txt">TXT</option>
             <option value="sql">SQL</option>
+            <option value="jsonl">JSONL</option>
           </select>
         </div>
-        <input type="text" id="searchInput" placeholder="couscous, SELECT, tajine…" autocomplete="off" spellcheck="false" aria-label="Mot-clé" />
+        <input type="text" id="searchInput" placeholder="couscous, SELECT, email…" autocomplete="off" spellcheck="false" aria-label="Mot-clé" />
         <button id="searchBtn" type="button">Rechercher <span aria-hidden="true">→</span></button>
       </div>
       <p class="hint">La recherche ignore les majuscules et lit aussi les sous-dossiers.</p>
@@ -422,7 +424,7 @@
         <div class="demo-row"><dt>Ligne</dt><dd>3</dd></div>
         <div class="demo-row"><dt>Extrait</dt><dd>Le <mark>couscous</mark> est un plat…</dd></div>
         <div class="demo-row"><dt>Correspondances</dt><dd>2 occurrences</dd></div>
-        <div class="demo-tags"><span>TXT</span><span>SQL</span><span>Sous-dossiers</span><span>Surlignage</span></div>
+        <div class="demo-tags"><span>TXT</span><span>SQL</span><span>JSONL</span><span>Sous-dossiers</span><span>Surlignage</span></div>
       </dl>
     </aside>
   </section>
@@ -518,7 +520,7 @@
     header.className = 'card-header';
     header.innerHTML = `
       <span class="file-info">
-        <span class="file-icon ${type === 'sql' ? 'sql' : ''}">${escapeHtml(type.toUpperCase())}</span>
+        <span class="file-icon ${type === 'sql' || type === 'jsonl' ? type : ''}">${escapeHtml(type.toUpperCase())}</span>
         <span class="file-name">${escapeHtml(file.file)}</span>
       </span>
       <span class="head-right">
