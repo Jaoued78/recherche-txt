@@ -20,7 +20,7 @@ function safeList(dir) {
   try { return fs.readdirSync(dir).slice(0, 30); } catch { return null; }
 }
 
-const EXTENSIONS = new Set(['.txt', '.sql']);
+const EXTENSIONS = new Set(['.txt', '.sql', '.jsonl']);
 
 function escapeHtml(str) {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -97,8 +97,10 @@ export default function handler(req, res) {
     }
 
     const matchingLines = [];
+    let matchCount = 0;
     content.split(/\r?\n/).forEach((line, index) => {
       if (!line.toLowerCase().includes(keywordLower)) return;
+      matchCount++;
 
       // Échappe le HTML, puis entoure chaque occurrence de <mark>
       let html = '';
@@ -112,11 +114,11 @@ export default function handler(req, res) {
       matchingLines.push({ lineNumber: index + 1, text: html, raw: line.trim() });
     });
 
-    if (matchingLines.length > 0) {
+    if (matchCount > 0) {
       results.push({
         file,
         type: path.extname(file).slice(1).toLowerCase(),
-        matchCount: matchingLines.length,
+        matchCount,
         lines: matchingLines,
       });
     }
